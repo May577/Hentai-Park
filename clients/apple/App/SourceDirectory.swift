@@ -2000,13 +2000,7 @@ private struct FirstSiteWork: PreferenceKey {
     NavigationView {
       Form {
         Section {
-          TextField("HTTPS URL", text: $address)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            #if os(iOS)
-            .keyboardType(.URL)
-            #endif
-            .focused($focused)
+          urlField
         }
       }
       .navigationTitle(tr("添加站点"))
@@ -2023,6 +2017,19 @@ private struct FirstSiteWork: PreferenceKey {
     .navigationViewStyle(.stack)
     #endif
     .onAppear { focused = true }
+  }
+
+  @ViewBuilder private var urlField: some View {
+    #if os(iOS)
+    TextField("HTTPS URL", text: $address)
+      .textInputAutocapitalization(.never)
+      .autocorrectionDisabled()
+      .keyboardType(.URL)
+      .focused($focused)
+    #else
+    TextField("HTTPS URL", text: $address)
+      .focused($focused)
+    #endif
   }
 }
 
