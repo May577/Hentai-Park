@@ -761,19 +761,18 @@ private struct SiteFilterBar: View {
         if autoCheck { await checkUpdates() }
       }
     }
-    .alert(tr("添加站点"), isPresented: $adding) {
-      TextField("HTTPS URL", text: $address)
-      Button(tr("取消"), role: .cancel) {}
-      Button(tr("预览")) {
+    .sheet(isPresented: $adding) {
+      AddSiteSheet(address: $address, tr: tr, cancel: { adding = false }) {
         let url = address.trimmingCharacters(in: .whitespacesAndNewlines)
         Task { await update {
           repository = try await session.repositorySites(library, address: url)
           if repository.isEmpty { throw CocoaError(.fileReadCorruptFile) }
         }
-          if failed { repository = []; return }
+          if failed { repository = []; adding = false; return }
           importFilter = SiteListFilter()
           selection = newSites(repository)
           queue = []
+          adding = false
         }
       }
     }
@@ -1989,6 +1988,57 @@ private struct FirstSiteWork: PreferenceKey {
   }
 }
 
+/// iOS 15 的 `.alert` 里放 TextField 不显示输入框，改用 sheet + Form。
+@MainActor private struct AddSiteSheet: View {
+  @Binding var address: String
+  let tr: (String) -> String
+  let cancel: () -> Void
+  let preview: () -> Void
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    NavigationView {
+      Form {
+        Section {
+          TextField("HTTPS URL", text: $address)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .keyboardType(.URL)
+            #endif
+            .focused($focused)
+        }
+      }
+      .navigationTitle(tr("添加站点"))
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(tr("取消"), action: cancel)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(tr("预览"), action: preview)
+        }
+      }
+    }
+    #if os(iOS)
+    .navigationViewStyle(.stack)
+    #endif
+    .onAppear { focused = true }
+  }
+}
+
+/// 详情页的自动预览状态，跟随本页实例存活，阅读器返回后不重跑。
+@MainActor final class DetailPreviewState: ObservableObject {
+  var didAutoExpand = false
+  var scrollSeq = 0
+  var consumedSeq = 0
+  func markScroll() { scrollSeq += 1 }
+  func consume() -> Bool {
+    guard scrollSeq > consumedSeq else { return false }
+    consumedSeq = scrollSeq
+    return true
+  }
+}
+
 private struct DetailSection<Content: View>: View {
   let title: String
   @Binding var expanded: Bool
@@ -2082,6 +2132,7 @@ private enum DetailDestination: Hashable, Identifiable {
   @State private var novelAnchor: NovelReaderAnchor?
   @State private var previewPage: Int?
   @State private var previewsExpanded = false
+  @StateObject private var previewState = DetailPreviewState()
   @AppStorage("previewColumns") private var previewColumns = 0
   @State private var showFullTitle = false
   @State private var previewPager = PreviewPager()
@@ -2565,7 +2616,8 @@ private enum DetailDestination: Hashable, Identifiable {
                     }.disabled(!progressReady)
                     .accessibilityLabel(tr("第 {value0} 页").replacingOccurrences(of: "{value0}", with: String(UInt(page) + 1)))
                     .onAppear {
-                      if ordinal == previewPager.items.count - 1 && previewPager.automatic && previewPager.hasNext && !previewBusy && previewError == nil {
+                      if ordinal == previewPager.items.count - 1 && previewPager.hasNext && !previewBusy
+                          && previewError == nil && previewState.consume() {
                         previewAttempt += 1
                       }
                     }
@@ -2628,6 +2680,13 @@ private enum DetailDestination: Hashable, Identifiable {
           .frame(maxWidth: 880, alignment: .leading)
           .padding(ParkGap.page)
           .frame(maxWidth: .infinity)
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in previewState.markScroll() })
+        .onAppear {
+          if !previewState.didAutoExpand {
+            previewState.didAutoExpand = true
+            previewsExpanded = true
+          }
         }
         .loadTagLabels(tagLabels, session: session, source: site.key, locale: locale)
         .task(id: imageAttempt) {

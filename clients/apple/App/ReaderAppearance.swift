@@ -58,6 +58,161 @@ struct ReaderTaps: ViewModifier {
     }
 }
 
+#if os(iOS)
+/// iOS 15 的点击层：手势挂在 window 上，不参与 hitTest，因此不会吞掉 ScrollView 的滚动。
+@MainActor struct ReaderTapLayer: UIViewRepresentable {
+    let tap: (CGPoint, CGSize) -> Void
+    let doubleTap: (CGPoint, CGSize) -> Void
+
+    func makeUIView(context: Context) -> Layer { Layer() }
+
+    func updateUIView(_ view: Layer, context: Context) {
+        view.tap = tap
+        view.doubleTap = doubleTap
+    }
+
+    final class Layer: UIView, UIGestureRecognizerDelegate {
+        var tap: ((CGPoint, CGSize) -> Void)?
+        var doubleTap: ((CGPoint, CGSize) -> Void)?
+        private var single: UITapGestureRecognizer?
+        private var twice: UITapGestureRecognizer?
+
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window, twice == nil else { return }
+            let once = UITapGestureRecognizer(target: self, action: #selector(handleSingle(_:)))
+            once.cancelsTouchesInView = false
+            once.delaysTouchesEnded = false
+            once.delegate = self
+            let two = UITapGestureRecognizer(target: self, action: #selector(handleDouble(_:)))
+            two.numberOfTapsRequired = 2
+            two.cancelsTouchesInView = false
+            two.delaysTouchesEnded = false
+            two.delegate = self
+            once.require(toFail: two)
+            window.addGestureRecognizer(once)
+            window.addGestureRecognizer(two)
+            single = once
+            twice = two
+        }
+
+        private func local(_ gesture: UIGestureRecognizer) -> CGPoint {
+            guard let window = self.window else { return .zero }
+            let point = gesture.location(in: window)
+            let origin = convert(CGPoint.zero, to: window)
+            return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+        }
+
+        @objc private func handleSingle(_ gesture: UITapGestureRecognizer) {
+            tap?(local(gesture), bounds.size)
+        }
+
+        @objc private func handleDouble(_ gesture: UITapGestureRecognizer) {
+            doubleTap?(local(gesture), bounds.size)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let window = self.window else { return false }
+            let point = touch.location(in: window)
+            let origin = convert(CGPoint.zero, to: window)
+            let touchPoint = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+            return bounds.contains(touchPoint)
+        }
+    }
+}
+#endif
+
+#if os(iOS)
+/// 双指捏合：手势挂在 window 上，不参与 hitTest，缩放中心取两指中点。
+@MainActor struct ReaderPinchLayer: UIViewRepresentable {
+    let change: (CGFloat, UnitPoint) -> Void
+    let end: () -> Void
+
+    func makeUIView(context: Context) -> Layer { Layer() }
+
+    func updateUIView(_ view: Layer, context: Context) {
+        view.change = change
+        view.end = end
+    }
+
+    final class Layer: UIView, UIGestureRecognizerDelegate {
+        var change: ((CGFloat, UnitPoint) -> Void)?
+        var end: (() -> Void)?
+        private var pinch: UIPinchGestureRecognizer?
+
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window, pinch == nil else { return }
+            let gesture = UIPinchGestureRecognizer(target: self, action: #selector(handle(_:)))
+            gesture.delegate = self
+            window.addGestureRecognizer(gesture)
+            pinch = gesture
+        }
+
+        @objc private func handle(_ gesture: UIPinchGestureRecognizer) {
+            switch gesture.state {
+            case .changed:
+                guard let window = self.window else { return }
+                let point = gesture.location(in: window)
+                let origin = convert(CGPoint.zero, to: window)
+                let size = bounds.size
+                let anchor = UnitPoint(x: min(1, max(0, (point.x - origin.x) / max(1, size.width))),
+                                       y: min(1, max(0, (point.y - origin.y) / max(1, size.height))))
+                change?(gesture.scale, anchor)
+            case .ended, .cancelled:
+                end?()
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+#endif
+
+/// 条漫与左右翻页共用的点击修饰器：iOS 16+ 走 SpatialTapGesture，iOS 15 走 ReaderTapLayer。
+struct ReaderStripTaps: ViewModifier {
+    let tap: (UnitPoint) -> Void
+    let doubleTap: (UnitPoint) -> Void
+    @State private var size: CGSize = .zero
+
+    private func point(_ location: CGPoint, _ area: CGSize) -> UnitPoint {
+        UnitPoint(x: min(1, max(0, location.x / max(1, area.width))),
+                  y: min(1, max(0, location.y / max(1, area.height))))
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let measured = content.background(GeometryReader { area in
+            Color.clear.onAppear { size = area.size }.onChange(of: area.size) { size = $0 }
+        })
+        if #available(iOS 16, macOS 13, *) {
+            measured.simultaneousGesture(
+                SpatialTapGesture(count: 2).onEnded { doubleTap(point($0.location, size)) }
+                    .exclusively(before: SpatialTapGesture().onEnded { tap(point($0.location, size)) })
+            )
+        } else {
+            #if os(iOS)
+            measured.overlay(
+                ReaderTapLayer(tap: { location, area in tap(point(location, area)) },
+                               doubleTap: { location, area in doubleTap(point(location, area)) })
+                    .allowsHitTesting(false)
+            )
+            #else
+            measured
+            #endif
+        }
+    }
+}
+
 #if os(macOS)
 @MainActor struct ReaderKeyboard: NSViewRepresentable {
     let handle: (UInt16) -> Bool

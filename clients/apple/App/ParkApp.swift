@@ -1368,6 +1368,10 @@ private extension UIWindow {
     @State private var landscape = false
     @State private var trailingHalf = false
     @State private var zoomAnchor: UnitPoint?
+    @State private var zoomScale: CGFloat = 1
+    @State private var zoomBase: CGFloat = 1
+    @State private var zoomOffset: CGSize = .zero
+    @State private var zoomDrag: CGSize = .zero
     private struct OriginalSelection: Identifiable { let id: Int32 }
     @State private var originalSelection: OriginalSelection?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1446,8 +1450,10 @@ private extension UIWindow {
                     if current != index && requested != index { turn(index, scroll: false) }
                 }.background(readerBackground)
                 .task(id:visibleRead?.token){await saveVisiblePage()}
-                .modifier(ReaderTaps(tap: tapped, doubleTap: magnify))
-                .scaleEffect(zoomAnchor == nil ? 1 : 2, anchor: zoomAnchor ?? .center).clipped()
+                .modifier(ReaderStripTaps(tap: tapped, doubleTap: magnify))
+                .scaleEffect(zoomScale, anchor: zoomAnchor ?? .center).offset(zoomOffset).clipped()
+                .simultaneousGesture(panGesture)
+                .overlay(pinchLayer)
             } else if let image {
                 GeometryReader { area in
                     let pages = spreads
@@ -1481,14 +1487,17 @@ private extension UIWindow {
                     }.environment(\.layoutDirection, .leftToRight)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("reading-canvas")
-                    .scaleEffect(zoomAnchor == nil ? 1 : 2, anchor: zoomAnchor ?? .center).clipped()
+                    .scaleEffect(zoomScale, anchor: zoomAnchor ?? .center).offset(zoomOffset).clipped()
                     .background(readerBackground).contentShape(Rectangle())
-                    .modifier(ReaderTaps(tap: tapped, doubleTap: magnify))
+                    .modifier(ReaderStripTaps(tap: tapped, doubleTap: magnify))
                     .simultaneousGesture(DragGesture(minimumDistance: 35).onEnded { drag in
-                        guard !busy, zoomAnchor == nil, abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                        guard !busy, zoomScale <= 1.01,
+                              abs(drag.translation.width) > abs(drag.translation.height) else { return }
                         let next = (drag.translation.width < 0) != (readingSettings?.effective == .rightToLeft)
                         advance(next ? 1 : -1)
                     })
+                    .simultaneousGesture(panGesture)
+                    .overlay(pinchLayer)
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("reader-viewport")
@@ -1706,7 +1715,7 @@ private extension UIWindow {
     }
 
     private func tapped(_ point: UnitPoint) {
-        guard zoomAnchor == nil else { return }
+        guard zoomScale <= 1.01 else { return }
         switch appearance?.tap(x: Double(point.x), y: Double(point.y), mode: readingSettings?.effective ?? .leftToRight) {
         case .next: if !busy { advance(1) }
         case .previous: if !busy { advance(-1) }
@@ -1714,7 +1723,53 @@ private extension UIWindow {
         }
     }
 
-    private func magnify(_ point: UnitPoint) { zoomAnchor = zoomAnchor == nil ? point : nil }
+    private func magnify(_ point: UnitPoint) {
+        if zoomScale > 1.01 {
+            resetZoom()
+        } else {
+            zoomAnchor = point
+            zoomScale = 2
+            zoomBase = 2
+            zoomOffset = .zero
+        }
+    }
+
+    private var panGesture: some Gesture {
+        DragGesture(minimumDistance: 1).onChanged { drag in
+            guard zoomScale > 1.01 else { zoomDrag = .zero; return }
+            let dx = drag.translation.width - zoomDrag.width
+            let dy = drag.translation.height - zoomDrag.height
+            zoomDrag = drag.translation
+            zoomOffset.width += dx
+            zoomOffset.height += dy
+        }.onEnded { _ in zoomDrag = .zero }
+    }
+
+    @ViewBuilder private var pinchLayer: some View {
+        #if os(iOS)
+        ReaderPinchLayer(change: pinch, end: pinchEnded).allowsHitTesting(false)
+        #else
+        Color.clear
+        #endif
+    }
+
+    private func resetZoom() {
+        zoomScale = 1
+        zoomBase = 1
+        zoomOffset = .zero
+        zoomDrag = .zero
+        zoomAnchor = nil
+    }
+
+    private func pinch(_ scale: CGFloat, anchor: UnitPoint) {
+        if zoomBase <= 1.01, zoomScale <= 1.01 { zoomAnchor = anchor }
+        zoomScale = min(3, max(1, zoomBase * scale))
+    }
+
+    private func pinchEnded() {
+        zoomBase = zoomScale
+        if zoomScale <= 1.01 { resetZoom() }
+    }
 
     private func halfImage(_ image: CGImage, _ half: ComicSpread.Half?) -> CGImage {
         guard let half, image.width >= 2 else { return image }
@@ -1745,7 +1800,7 @@ private extension UIWindow {
         guard (0..<count).contains(index) else { return }
         stopPrefetch();visibleRead=nil
         trailingHalf = trailing
-        zoomAnchor = nil
+        resetZoom()
         if scroll { scrollTarget = index } else { scrollTarget = nil }
         busy = true
         requested = index
