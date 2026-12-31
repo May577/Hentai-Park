@@ -2,7 +2,7 @@ name: Unsigned IPA
 
 on:
   push:
-    branches: [main, master, ios15-fixes]
+    branches: [main, master, ios15-fixes, widget-extension]
   workflow_dispatch:
 
 permissions:

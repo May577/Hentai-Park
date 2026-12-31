@@ -16,19 +16,19 @@
             packageReferences = (100000000000000000000020);
             projectDirPath = "";
             projectRoot = "";
-            targets = (100000000000000000000005);
+            targets = (100000000000000000000005, 1000000000000000000000A4);
         };
         100000000000000000000002 = {
             isa = PBXGroup;
             children = (A13F10EC1EB746239FB40001, 100000000000000000000075, 100000000000000000000071, 100000000000000000000073, 10000000000000000000000C, 10000000000000000000000E, 100000000000000000000006, 100000000000000000000007, 100000000000000000000022, 100000000000000000000025, 100000000000000000000052, F5174B85F32B47DC80650103, F5174B85F32B47DC80650101, 100000000000000000000027, 100000000000000000000029, 10000000000000000000002B, 10000000000000000000002D, 10000000000000000000002F, 100000000000000000000031, 100000000000000000000033, 100000000000000000000034, 100000000000000000000056, 100000000000000000000058, 10000000000000000000005A, 10000000000000000000005C, 10000000000000000000005E, 100000000000000000000036, 100000000000000000000038, 100000000000000000000040, 100000000000000000000042, 100000000000000000000044, 100000000000000000000046, 100000000000000000000048, 10000000000000000000004A, 10000000000000000000004C, 100000000000000000000054, 10000000000000000000004E, 100000000000000000000050, 81B71B6D703C471A9733A111, 81B71B6D703C471A9733A109, 81B71B6D703C471A9733A105, 81B71B6D703C471A9733A107, 81B71B6D703C471A9733A103, 81B71B6D703C471A9733A101, 81B71B6D703C471A9733A113, 81B71B6D703C471A9733A115, 100000000000000000000003);
             sourceTree = "<group>";
         };
-        100000000000000000000003 = { isa = PBXGroup; name = Products; children = (100000000000000000000004); sourceTree = "<group>"; };
+        100000000000000000000003 = { isa = PBXGroup; name = Products; children = (100000000000000000000004, 1000000000000000000000A5); sourceTree = "<group>"; };
         100000000000000000000004 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HentaiPark.app; sourceTree = BUILT_PRODUCTS_DIR; };
         100000000000000000000005 = {
             isa = PBXNativeTarget;
             buildConfigurationList = 100000000000000000000011;
-            buildPhases = (100000000000000000000008, 100000000000000000000009, 100000000000000000000024);
+            buildPhases = (100000000000000000000008, 100000000000000000000009, 1000000000000000000000AE, 100000000000000000000024);
             buildRules = ();
             dependencies = ();
             name = HentaiPark;
@@ -147,6 +147,75 @@
         81B71B6D703C471A9733A114 = { isa = PBXBuildFile; fileRef = 81B71B6D703C471A9733A113; };
         81B71B6D703C471A9733A115 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ParkDesignSystem.swift; sourceTree = "<group>"; };
         81B71B6D703C471A9733A116 = { isa = PBXBuildFile; fileRef = 81B71B6D703C471A9733A115; };
+
+        1000000000000000000000A1 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/ParkWidget.swift; sourceTree = "<group>"; };
+        1000000000000000000000A2 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Widget/Widget-Info.plist; sourceTree = "<group>"; };
+        1000000000000000000000A3 = { isa = PBXBuildFile; fileRef = 1000000000000000000000A1; };
+        1000000000000000000000A4 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 1000000000000000000000A9;
+            buildPhases = (1000000000000000000000A6, 1000000000000000000000A7, 1000000000000000000000A8);
+            buildRules = ();
+            dependencies = (1000000000000000000000AD);
+            name = HentaiParkWidget;
+            productName = HentaiParkWidget;
+            productReference = 1000000000000000000000A5;
+            productType = "com.apple.product-type.app-extension";
+        };
+        1000000000000000000000A5 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HentaiParkWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+        1000000000000000000000A6 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (1000000000000000000000A3); runOnlyForDeploymentPostprocessing = 0; };
+        1000000000000000000000A7 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        1000000000000000000000A8 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        1000000000000000000000A9 = { isa = XCConfigurationList; buildConfigurations = (1000000000000000000000AA, 1000000000000000000000AB); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        1000000000000000000000AA = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = "";
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = Widget/Widget-Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = HentaiPark;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+                PRODUCT_BUNDLE_IDENTIFIER = com.hentaipark.hentaiPark.Widget;
+                PRODUCT_NAME = HentaiParkWidget;
+                SDKROOT = iphoneos;
+                SKIP_INSTALL = YES;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+        };
+        1000000000000000000000AB = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                CODE_SIGN_ENTITLEMENTS = "";
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = Widget/Widget-Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = HentaiPark;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+                PRODUCT_BUNDLE_IDENTIFIER = com.hentaipark.hentaiPark.Widget;
+                PRODUCT_NAME = HentaiParkWidget;
+                SDKROOT = iphoneos;
+                SKIP_INSTALL = YES;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_COMPILATION_MODE = wholemodule;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+        };
+        1000000000000000000000AC = { isa = PBXContainerItemProxy; containerPortal = 100000000000000000000001; proxyType = 1; remoteGlobalIDString = 100000000000000000000005; remoteInfo = HentaiPark; };
+        1000000000000000000000AD = { isa = PBXTargetDependency; target = 100000000000000000000005; targetProxy = 1000000000000000000000AC; };
+        1000000000000000000000AE = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (1000000000000000000000AF); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+        1000000000000000000000AF = { isa = PBXBuildFile; fileRef = 1000000000000000000000A5; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+        1000000000000000000000B0 = { isa = PBXGroup; children = (1000000000000000000000A1, 1000000000000000000000A2); path = Widget; sourceTree = "<group>"; };
     };
     rootObject = 100000000000000000000001;
 }
