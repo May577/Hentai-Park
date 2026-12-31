@@ -1,0 +1,50 @@
+name: Unsigned IPA
+
+on:
+  push:
+    branches: [main, master, ios15-fixes, widget-extension]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
+          npm install --global pnpm@10.33.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: clients/web/.nvmrc
+
+      - name: Web client
+        run: pnpm --dir clients/web install --frozen-lockfile
+
+      - name: Rust core for iOS
+        run: python3 tools/build_apple_core.py
+
+      - name: Build and package
+        run: bash tools/package_apple.sh
+
+      - name: Collect IPA
+        run: |
+          mkdir -p out
+          cp test/distribution/*.ipa out/ 2>/dev/null || true
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ipa
+          path: out/*.ipa
+          if-no-files-found: error
+          retention-days: 14
